@@ -230,6 +230,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
+    entrypoint: ["/bin/sh", "/etc/rabbitmq/ventas360-entrypoint.sh"]
     hostname: rabbitmq
     container_name: ventas360-rabbitmq
     restart: unless-stopped
@@ -240,10 +241,11 @@ services:
     environment: &rabbitmq-environment
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-ventas360}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
-      RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:?Set a shared RabbitMQ cookie in .env}
+      VENTAS360_RABBITMQ_COOKIE: ${RABBITMQ_ERLANG_COOKIE:?Set a shared RabbitMQ cookie in .env}
     volumes:
       - ventas360-rabbitmq-1-data:/var/lib/rabbitmq
       - ./docker/rabbitmq/20-cluster.conf:/etc/rabbitmq/conf.d/20-cluster.conf:ro
+      - ./docker/rabbitmq/cluster-entrypoint.sh:/etc/rabbitmq/ventas360-entrypoint.sh:ro
     healthcheck: &rabbitmq-healthcheck
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
       interval: 5s
@@ -252,6 +254,7 @@ services:
 
   rabbitmq-2:
     image: rabbitmq:3.13-management-alpine
+    entrypoint: ["/bin/sh", "/etc/rabbitmq/ventas360-entrypoint.sh"]
     hostname: rabbitmq-2
     container_name: ventas360-rabbitmq-2
     restart: unless-stopped
@@ -261,6 +264,7 @@ services:
     volumes:
       - ventas360-rabbitmq-2-data:/var/lib/rabbitmq
       - ./docker/rabbitmq/20-cluster.conf:/etc/rabbitmq/conf.d/20-cluster.conf:ro
+      - ./docker/rabbitmq/cluster-entrypoint.sh:/etc/rabbitmq/ventas360-entrypoint.sh:ro
     depends_on:
       rabbitmq:
         condition: service_healthy
