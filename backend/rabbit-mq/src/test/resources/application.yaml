@@ -8,16 +8,20 @@ spring:
 
 rabbitmq:
   ventas360:
+    audit:
+      enabled: false
     exchange:
-      sales-fanout: ventas360.sales.fanout
+      sales-topic: ventas360.sales.topic
     queues:
       sales: ventas360.sales.queue
       mail: ventas360.mail.queue
+      audit: ventas360.audit.queue
     dlx:
       name: ventas360.dlx
     dlq:
       sales: ventas360.sales.dlq
       mail: ventas360.mail.dlq
+      audit: ventas360.audit.dlq
 
 eureka:
   client:

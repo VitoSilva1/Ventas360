@@ -37,7 +37,7 @@ La comunicación síncrona se realiza mediante APIs HTTP/REST. El API Gateway ex
 
 ## Ejecución con Docker Desktop
 
-Con Docker Desktop iniciado, desde la raíz del proyecto:
+Con Docker Desktop iniciado, copia primero `.env.example` a `.env` si no existe. Define el ID de cliente de Google y reemplaza `RABBITMQ_PASSWORD` y `RABBITMQ_ERLANG_COOKIE` con valores de tu entorno (por ejemplo, usa dos salidas distintas de `openssl rand -hex 24`). Desde la raíz:
 
 ```bash
 make up
@@ -91,6 +91,22 @@ frontend/
 └── Angular
 ```
 
+## RabbitMQ: clúster y demostración
+
+El Compose configura dos nodos con almacenamiento separado, un cookie compartido y descubrimiento por lista estática. **Dos procesos en una sola VM demuestran la pertenencia al clúster, no alta disponibilidad ante la falla de la VM.** No borres volúmenes para verificarlo.
+
+`ventas360.sales.topic` (tipo `topic`) distribuye `sales.requested` a las colas de registro de ventas, correo y auditoría. La auditoría registra el UUID y el número de ítems, no el correo ni el contenido de la venta. Cada cola tiene su propia DLQ, enlazada a `ventas360.dlx` (tipo `direct`). Un fallo de Kafka no envía la venta a la DLQ de RabbitMQ.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.kafka.yml exec -T rabbitmq rabbitmqctl cluster_status
+docker compose -f docker-compose.yml -f docker-compose.kafka.yml exec -T rabbitmq rabbitmqctl list_queues name messages_ready arguments
+docker compose -f docker-compose.yml -f docker-compose.kafka.yml exec -T rabbitmq rabbitmqctl list_exchanges name type
+```
+
+Usa datos ficticios para demostrar la DLQ. En una instancia aislada de demo, publica un JSON incompleto con `content_type: application/json` al exchange `ventas360.sales.topic` y routing key `sales.audit` (no se enruta al procesamiento de ventas ni al correo). Comprueba el mensaje y `x-death` en `ventas360.audit.dlq`. No uses colas con datos reales ni purgues registros para la toma.
+
+Si vienes de la infraestructura anterior, los dos nodos nuevos usan volúmenes con nombres explícitos. Exportar definiciones no respalda los mensajes; no reemplaces un broker que tenga mensajes pendientes sin un plan de migración. Los puertos de administración, Gateway local y Kafka se enlazan a loopback. Para una VM, accede a los paneles mediante un túnel SSH; no abras esos puertos en el firewall.
+
 ## Streaming con Kafka
 
 Kafka **complementa** a RabbitMQ sin reemplazarlo. RabbitMQ sigue transportando el comando
@@ -99,7 +115,7 @@ que alimenta la analítica y el inventario. Si Kafka no está disponible, la ven
 por RabbitMQ: el error se deja en el log y el mensaje de RabbitMQ no se rechaza.
 
 ```text
-Frontend ──POST /sales/events──► rabbit-mq ──fanout──► sales.queue ──► sales-service ──┐
+Frontend ──POST /sales/events──► rabbit-mq ──topic──► sales.queue ──► sales-service ──┐
                                                 └────► mail.queue  ──► mail-carrier     │ SaleCompletedEvent
                                                                                        ▼
 product-service ──ProductChangedEvent──► [ventas360.product.events]    [ventas360.sales.completed]

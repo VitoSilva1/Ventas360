@@ -17,7 +17,7 @@ public class SaleEventController {
     private final String exchangeName;
 
     public SaleEventController(SaleEventProducerService producerService,
-                                @Value("${rabbitmq.ventas360.exchange.sales-fanout}") String exchangeName) {
+                                @Value("${rabbitmq.ventas360.exchange.sales-topic}") String exchangeName) {
         this.producerService = producerService;
         this.exchangeName = exchangeName;
     }

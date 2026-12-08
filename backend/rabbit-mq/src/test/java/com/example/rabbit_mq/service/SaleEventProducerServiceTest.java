@@ -36,9 +36,9 @@ class SaleEventProducerServiceTest {
     }
 
     @Test
-    void publish_sendsToFanoutExchange() {
+    void publish_sendsToTopicExchange() {
         saleEventProducerService.publish(validEvent());
-        verify(rabbitTemplate).convertAndSend(eq("ventas360.sales.fanout"), eq(""), any(SaleEventDto.class),
+        verify(rabbitTemplate).convertAndSend(eq("ventas360.sales.topic"), eq("sales.requested"), any(SaleEventDto.class),
             any(org.springframework.amqp.core.MessagePostProcessor.class));
     }
 

@@ -3,7 +3,7 @@ package com.example.rabbit_mq.config;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.DirectExchange;
-import org.springframework.amqp.core.FanoutExchange;
+import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -14,6 +14,8 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(RabbitMqTopologyProperties.class)
 public class RabbitMqTopologyConfig {
 
+    public static final String SALE_REQUESTED = "sales.requested";
+
     private final RabbitMqTopologyProperties properties;
 
     public RabbitMqTopologyConfig(RabbitMqTopologyProperties properties) {
@@ -23,8 +25,8 @@ public class RabbitMqTopologyConfig {
     // --- Main exchange ---
 
     @Bean
-    public FanoutExchange salesFanoutExchange() {
-        return new FanoutExchange(properties.exchange().salesFanout());
+    public TopicExchange salesTopicExchange() {
+        return new TopicExchange(properties.exchange().salesTopic());
     }
 
     // --- Dead-letter exchange ---
@@ -79,12 +81,35 @@ public class RabbitMqTopologyConfig {
     // --- Main queue bindings ---
 
     @Bean
-    public Binding salesBinding(Queue salesQueue, FanoutExchange salesFanoutExchange) {
-        return BindingBuilder.bind(salesQueue).to(salesFanoutExchange);
+    public Binding salesBinding(Queue salesQueue, TopicExchange salesTopicExchange) {
+        return BindingBuilder.bind(salesQueue).to(salesTopicExchange).with(SALE_REQUESTED);
     }
 
     @Bean
-    public Binding mailBinding(Queue mailQueue, FanoutExchange salesFanoutExchange) {
-        return BindingBuilder.bind(mailQueue).to(salesFanoutExchange);
+    public Binding mailBinding(Queue mailQueue, TopicExchange salesTopicExchange) {
+        return BindingBuilder.bind(mailQueue).to(salesTopicExchange).with(SALE_REQUESTED);
+    }
+
+    @Bean
+    public Queue auditQueue() {
+        return QueueBuilder.durable(properties.queues().audit())
+                .deadLetterExchange(properties.dlx().name())
+                .deadLetterRoutingKey(properties.dlq().audit())
+                .build();
+    }
+
+    @Bean
+    public Queue auditDlq() {
+        return QueueBuilder.durable(properties.dlq().audit()).build();
+    }
+
+    @Bean
+    public Binding auditBinding(Queue auditQueue, TopicExchange salesTopicExchange) {
+        return BindingBuilder.bind(auditQueue).to(salesTopicExchange).with("sales.#");
+    }
+
+    @Bean
+    public Binding auditDlqBinding(Queue auditDlq, DirectExchange dlxExchange) {
+        return BindingBuilder.bind(auditDlq).to(dlxExchange).with(properties.dlq().audit());
     }
 }
